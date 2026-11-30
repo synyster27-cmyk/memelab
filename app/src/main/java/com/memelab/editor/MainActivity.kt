@@ -1206,7 +1206,7 @@ class MainActivity : ComponentActivity() {
     ) {
         colorSheet.visibility = View.GONE
         var activeColor = initialColor
-        var activeScale: Float = initialScale.coerceIn(0.5f, 2.0f)
+        var activeScale = initialScale.coerceIn(0.5f, 2.0f)
 
         captionSheet.removeAllViews()
         captionSheet.visibility = View.VISIBLE
@@ -1262,8 +1262,8 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER
             text = if (initialText.isBlank()) "PREVIEW TEXT" else initialText.uppercase()
             textSize = 18f
-            scaleX = activeScale
-            scaleY = activeScale
+            scaleX = activeScale.toFloat()
+            scaleY = activeScale.toFloat()
             setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD))
             setTextColor(activeColor)
             setShadowLayer(4f, 0f, 3f, Color.BLACK)
@@ -1375,11 +1375,11 @@ class MainActivity : ComponentActivity() {
             progress = initialProgress
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
-                    val nextScale: Float = (p + 50) / 100f
+                    val nextScale = (p + 50).toFloat() / 100f
                     activeScale = nextScale
                     scaleLabel.text = "Scale: ${(nextScale * 100f).toInt()}%"
-                    previewText.scaleX = nextScale
-                    previewText.scaleY = nextScale
+                    previewText.scaleX = nextScale.toFloat()
+                    previewText.scaleY = nextScale.toFloat()
                 }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}
