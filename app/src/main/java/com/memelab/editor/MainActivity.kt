@@ -130,8 +130,8 @@ class MainActivity : ComponentActivity() {
         editor = MemeCanvasView(this).apply {
             setColor(selectedColor)
             setTool(selectedTool)
-            onCaptionTap = { index, currentText ->
-                showCaptionEditDialog(index, currentText)
+            onCaptionTap = { index, currentText, currentColor, currentScale ->
+                showCaptionEditDialog(index, currentText, currentColor, currentScale)
             }
         }
 
@@ -189,7 +189,7 @@ class MainActivity : ComponentActivity() {
         sizeRow.addView(seekBar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         bottomPanel.addView(sizeRow)
 
-        // Color Swatches Row
+        // Color Swatches Row (Drawing & Default Text Color)
         val colorScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             setPadding(dp(14), dp(2), dp(14), dp(8))
@@ -218,7 +218,7 @@ class MainActivity : ComponentActivity() {
         colorScroll.addView(colorRow)
         bottomPanel.addView(colorScroll)
 
-        // Single-Row Scrollable Tool Dock
+        // Single-Row Scrollable Tool Dock with Vector Icons
         val toolScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             setPadding(dp(12), dp(2), dp(12), dp(4))
@@ -229,26 +229,29 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        toolRow.addView(toolActionButton("+ Image") { imagePicker.launch("image/*") })
-        toolRow.addView(toolActionButton("Text") { showAddCaptionDialog() })
+        toolRow.addView(toolActionButton("Image", R.drawable.ic_add_photo_plus) {
+            imagePicker.launch("image/*")
+        })
+        toolRow.addView(toolActionButton("Text", R.drawable.ic_text) {
+            showAddCaptionDialog()
+        })
 
         val modeButtons = listOf(
-            EditorTool.BRUSH to "Brush",
-            EditorTool.MARKER to "Marker",
-            EditorTool.ERASER to "Eraser",
-            EditorTool.LINE to "Line",
-            EditorTool.RECT to "Rect",
-            EditorTool.CIRCLE to "Circle"
+            Triple(EditorTool.BRUSH, "Brush", R.drawable.ic_brush),
+            Triple(EditorTool.MARKER, "Marker", R.drawable.ic_marker),
+            Triple(EditorTool.ERASER, "Eraser", R.drawable.ic_eraser)
         )
-        modeButtons.forEach { (mode, label) ->
-            val btn = toolActionButton(label) {
+        modeButtons.forEach { (mode, label, iconRes) ->
+            val btn = toolActionButton(label, iconRes) {
                 selectTool(mode)
             }
             toolButtons[mode] = btn
             toolRow.addView(btn)
         }
 
-        toolRow.addView(toolActionButton("Clear") { editor.clearArtwork() })
+        toolRow.addView(toolActionButton("Clear", R.drawable.ic_clear) {
+            editor.clearArtwork()
+        })
         toolScroll.addView(toolRow)
         bottomPanel.addView(toolScroll)
 
@@ -276,6 +279,67 @@ class MainActivity : ComponentActivity() {
                 insets
             }
         }
+    }
+
+    private fun buildDialogColorPicker(
+        initialColor: Int,
+        onColorPicked: (Int) -> Unit
+    ): View {
+        var activeColor = initialColor
+        val items = mutableListOf<Pair<Int, View>>()
+
+        fun updateDots() {
+            items.forEach { (hexColor, dot) ->
+                val isSelected = hexColor == activeColor
+                dot.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(hexColor)
+                    setStroke(
+                        if (isSelected) dp(3) else dp(1),
+                        if (isSelected) Color.WHITE else Color.parseColor("#555D75")
+                    )
+                }
+                dot.scaleX = if (isSelected) 1.15f else 1.0f
+                dot.scaleY = if (isSelected) 1.15f else 1.0f
+            }
+        }
+
+        val wrapper = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(12), 0, dp(4))
+        }
+        wrapper.addView(TextView(this).apply {
+            text = "Text Color"
+            textSize = 12f
+            setPadding(0, 0, 0, dp(6))
+        })
+
+        val scroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        palette.forEach { hexColor ->
+            val dot = View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply {
+                    marginEnd = dp(8)
+                }
+                setOnClickListener {
+                    activeColor = hexColor
+                    onColorPicked(hexColor)
+                    updateDots()
+                }
+            }
+            items.add(hexColor to dot)
+            row.addView(dot)
+        }
+        updateDots()
+        scroll.addView(row)
+        wrapper.addView(scroll)
+        return wrapper
     }
 
     private fun selectTool(tool: EditorTool) {
@@ -322,7 +386,11 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { action() }
         }
 
-    private fun toolActionButton(label: String, action: () -> Unit): Button =
+    private fun toolActionButton(
+        label: String,
+        iconResId: Int? = null,
+        action: () -> Unit
+    ): Button =
         Button(this).apply {
             text = label
             textSize = 12f
@@ -330,7 +398,11 @@ class MainActivity : ComponentActivity() {
             maxLines = 1
             setTextColor(Color.parseColor("#D8DDF0"))
             backgroundTintList = ColorStateList.valueOf(Color.parseColor("#262B3A"))
-            setPadding(dp(14), 0, dp(14), 0)
+            setPadding(dp(12), 0, dp(12), 0)
+            compoundDrawablePadding = dp(6)
+            if (iconResId != null) {
+                setCompoundDrawablesWithIntrinsicBounds(iconResId, 0, 0, 0)
+            }
             minimumWidth = 0
             minWidth = 0
             minimumHeight = 0
@@ -342,36 +414,96 @@ class MainActivity : ComponentActivity() {
         }
 
     private fun showAddCaptionDialog() {
+        var captionColor = selectedColor
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(8))
+        }
         val input = EditText(this).apply {
             hint = "Type your meme caption"
-            setPadding(dp(16), dp(12), dp(16), dp(12))
         }
+        val scaleLabel = TextView(this).apply {
+            text = "Text Size: 100%"
+            setPadding(0, dp(12), 0, dp(4))
+        }
+        val scaleBar = SeekBar(this).apply {
+            max = 150
+            progress = 50
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
+                    scaleLabel.text = "Text Size: ${p + 50}%"
+                }
+
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+        }
+
+        container.addView(input)
+        container.addView(buildDialogColorPicker(captionColor) { picked -> captionColor = picked })
+        container.addView(scaleLabel)
+        container.addView(scaleBar)
+
         AlertDialog.Builder(this)
             .setTitle("Add Caption")
-            .setView(input)
+            .setView(container)
             .setPositiveButton("Add") { _, _ ->
                 val value = input.text.toString().trim()
                 if (value.isNotEmpty()) {
-                    editor.addCaption(value)
+                    val scale = (scaleBar.progress + 50) / 100f
+                    editor.addCaption(value, captionColor, scale)
                 }
             }
             .setNegativeButton("Cancel", null)
             .show()
     }
 
-    private fun showCaptionEditDialog(index: Int, currentText: String) {
+    private fun showCaptionEditDialog(
+        index: Int,
+        currentText: String,
+        currentColor: Int,
+        currentScale: Float
+    ) {
+        var captionColor = currentColor
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(8))
+        }
         val input = EditText(this).apply {
             setText(currentText)
             setSelection(text.length)
-            setPadding(dp(16), dp(12), dp(16), dp(12))
         }
+        val initialProgress = ((currentScale * 100f).toInt() - 50).coerceIn(0, 150)
+        val scaleLabel = TextView(this).apply {
+            text = "Text Size: ${initialProgress + 50}%"
+            setPadding(0, dp(12), 0, dp(4))
+        }
+        val scaleBar = SeekBar(this).apply {
+            max = 150
+            progress = initialProgress
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
+                    scaleLabel.text = "Text Size: ${p + 50}%"
+                }
+
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+        }
+
+        container.addView(input)
+        container.addView(buildDialogColorPicker(captionColor) { picked -> captionColor = picked })
+        container.addView(scaleLabel)
+        container.addView(scaleBar)
+
         AlertDialog.Builder(this)
             .setTitle("Edit Caption")
-            .setView(input)
+            .setView(container)
             .setPositiveButton("Save") { _, _ ->
                 val updated = input.text.toString().trim()
                 if (updated.isNotEmpty()) {
-                    editor.updateCaptionAt(index, updated.uppercase(), selectedColor)
+                    val scale = (scaleBar.progress + 50) / 100f
+                    editor.updateCaptionAt(index, updated.uppercase(), captionColor, scale)
                 }
             }
             .setNeutralButton("Delete") { _, _ ->
@@ -406,10 +538,17 @@ class MainActivity : ComponentActivity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
 
-enum class EditorTool { BRUSH, MARKER, ERASER, LINE, RECT, CIRCLE }
+enum class EditorTool { BRUSH, MARKER, ERASER }
 
 private sealed interface CanvasElement {
     fun cloneItem(): CanvasElement
+}
+
+private data class ImageLayer(
+    val bitmap: Bitmap,
+    val index: Int
+) : CanvasElement {
+    override fun cloneItem(): CanvasElement = copy()
 }
 
 private data class StrokeElement(
@@ -417,30 +556,23 @@ private data class StrokeElement(
     val color: Int,
     val width: Float,
     val alpha: Int,
-    val mode: EditorTool,
-    val startX: Float = 0f,
-    val startY: Float = 0f,
-    var endX: Float = 0f,
-    var endY: Float = 0f
+    val mode: EditorTool
 ) : CanvasElement {
-    override fun cloneItem(): CanvasElement = copy(
-        path = Path(path),
-        endX = endX,
-        endY = endY
-    )
+    override fun cloneItem(): CanvasElement = copy(path = Path(path))
 }
 
 private data class CaptionItem(
     var text: String,
     var color: Int,
     var xRatio: Float,
-    var yRatio: Float
+    var yRatio: Float,
+    var scale: Float = 1.0f
 ) : CanvasElement {
     override fun cloneItem(): CanvasElement = copy()
 }
 
 class MemeCanvasView(context: android.content.Context) : View(context) {
-    var onCaptionTap: ((Int, String) -> Unit)? = null
+    var onCaptionTap: ((Int, String, Int, Float) -> Unit)? = null
 
     private val elements = mutableListOf<CanvasElement>()
     private val undoStack = mutableListOf<List<CanvasElement>>()
@@ -454,7 +586,7 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
     private var downX = 0f
     private var downY = 0f
     private var movedBeyondTap = false
-    private var baseBitmap: Bitmap? = null
+    private var imageCount = 0
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeCap = Paint.Cap.ROUND
@@ -507,7 +639,7 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
         saveState()
         val maxSide = 1400
         val scale = min(1f, maxSide.toFloat() / maxOf(bitmap.width, bitmap.height))
-        baseBitmap = if (scale < 1f) {
+        val scaled = if (scale < 1f) {
             Bitmap.createScaledBitmap(
                 bitmap,
                 (bitmap.width * scale).toInt(),
@@ -517,10 +649,12 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
         } else {
             bitmap
         }
+        val layerIdx = imageCount++
+        elements.add(ImageLayer(scaled, layerIdx))
         invalidate()
     }
 
-    fun addCaption(text: String) {
+    fun addCaption(text: String, captionColor: Int = color, scale: Float = 1.0f) {
         saveState()
         val existingCount = elements.count { it is CaptionItem }
         val yRatio = when (existingCount) {
@@ -528,15 +662,16 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
             1 -> 0.86f
             else -> (0.28f + (existingCount % 4) * 0.14f)
         }
-        elements.add(CaptionItem(text.uppercase(), color, 0.5f, yRatio))
+        elements.add(CaptionItem(text.uppercase(), captionColor, 0.5f, yRatio, scale.coerceIn(0.5f, 2.0f)))
         invalidate()
     }
 
-    fun updateCaptionAt(index: Int, newText: String, newColor: Int) {
+    fun updateCaptionAt(index: Int, newText: String, newColor: Int, newScale: Float) {
         val item = elements.getOrNull(index) as? CaptionItem ?: return
         saveState()
         item.text = newText
         item.color = newColor
+        item.scale = newScale.coerceIn(0.5f, 2.0f)
         invalidate()
     }
 
@@ -551,7 +686,7 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
     fun clearArtwork() {
         saveState()
         elements.clear()
-        baseBitmap = null
+        imageCount = 0
         invalidate()
     }
 
@@ -559,27 +694,30 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
         super.onDraw(canvas)
         canvas.drawColor(Color.WHITE)
 
-        val image = baseBitmap
-        if (image != null && width > 0 && height > 0) {
-            val scale = min(width.toFloat() / image.width, height.toFloat() / image.height)
-            val w = image.width * scale
-            val h = image.height * scale
-            val dst = RectF(
-                (width - w) / 2f,
-                (height - h) / 2f,
-                (width + w) / 2f,
-                (height + h) / 2f
-            )
-            canvas.drawBitmap(image, null, dst, paint)
-        }
-
         elements.forEach { item ->
             when (item) {
+                is ImageLayer -> drawImageLayer(canvas, item)
                 is StrokeElement -> drawStroke(canvas, item)
                 is CaptionItem -> drawCaption(canvas, item)
             }
         }
         activeStroke?.let { drawStroke(canvas, it) }
+    }
+
+    private fun drawImageLayer(canvas: Canvas, layer: ImageLayer) {
+        if (width <= 0 || height <= 0) return
+        val image = layer.bitmap
+        val scale = min(width.toFloat() / image.width, height.toFloat() / image.height)
+        val w = image.width * scale
+        val h = image.height * scale
+        val offset = (layer.index % 4) * 28f
+        val dst = RectF(
+            (width - w) / 2f + offset,
+            (height - h) / 2f + offset,
+            (width + w) / 2f + offset,
+            (height + h) / 2f + offset
+        )
+        canvas.drawBitmap(image, null, dst, paint)
     }
 
     private fun drawStroke(canvas: Canvas, stroke: StrokeElement) {
@@ -592,25 +730,18 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
         } else {
             null
         }
-
-        when (stroke.mode) {
-            EditorTool.LINE -> canvas.drawLine(stroke.startX, stroke.startY, stroke.endX, stroke.endY, paint)
-            EditorTool.RECT -> canvas.drawRect(stroke.startX, stroke.startY, stroke.endX, stroke.endY, paint)
-            EditorTool.CIRCLE -> {
-                val r = RectF(stroke.startX, stroke.startY, stroke.endX, stroke.endY)
-                canvas.drawOval(r, paint)
-            }
-            else -> canvas.drawPath(stroke.path, paint)
-        }
-
+        canvas.drawPath(stroke.path, paint)
         paint.xfermode = null
         paint.alpha = 255
     }
 
+    private fun captionTextSizePx(caption: CaptionItem): Float =
+        ((min(width, height) * 0.068f).coerceIn(34f, 84f)) * caption.scale
+
     private fun drawCaption(canvas: Canvas, caption: CaptionItem) {
         val cx = width * caption.xRatio
         val cy = height * caption.yRatio
-        val textSizePx = (min(width, height) * 0.068f).coerceIn(34f, 84f)
+        val textSizePx = captionTextSizePx(caption)
 
         paint.xfermode = null
         paint.alpha = 255
@@ -630,11 +761,11 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
     }
 
     private fun hitTestCaptionIndex(x: Float, y: Float): Int? {
-        val textSizePx = (min(width, height) * 0.068f).coerceIn(34f, 84f)
-        val hitRadius = textSizePx * 1.15f
         for (i in elements.indices.reversed()) {
             val item = elements[i]
             if (item is CaptionItem) {
+                val textSizePx = captionTextSizePx(item)
+                val hitRadius = textSizePx * 1.35f
                 val cx = width * item.xRatio
                 val cy = height * item.yRatio - textSizePx * 0.3f
                 if (hypot(x - cx, y - cy) <= hitRadius) {
@@ -656,7 +787,7 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
                 movedBeyondTap = false
 
                 val touchedIndex = hitTestCaptionIndex(x, y)
-                if (touchedIndex != null && tool != EditorTool.BRUSH && tool != EditorTool.MARKER && tool != EditorTool.ERASER) {
+                if (touchedIndex != null) {
                     saveState()
                     draggedCaptionIndex = touchedIndex
                     return true
@@ -666,7 +797,7 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
                 val p = Path().apply { moveTo(x, y) }
                 val alpha = if (tool == EditorTool.MARKER) 85 else 255
                 val strokeWidth = if (tool == EditorTool.MARKER) brushSize * 2.2f else brushSize
-                activeStroke = StrokeElement(p, color, strokeWidth, alpha, tool, x, y, x, y)
+                activeStroke = StrokeElement(p, color, strokeWidth, alpha, tool)
                 invalidate()
                 return true
             }
@@ -686,11 +817,7 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
                 }
 
                 activeStroke?.let {
-                    if (it.mode == EditorTool.BRUSH || it.mode == EditorTool.MARKER || it.mode == EditorTool.ERASER) {
-                        it.path.lineTo(x, y)
-                    }
-                    it.endX = x
-                    it.endY = y
+                    it.path.lineTo(x, y)
                 }
                 invalidate()
                 return true
@@ -700,10 +827,10 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
                 val idx = draggedCaptionIndex
                 if (idx != null) {
                     draggedCaptionIndex = null
-                    val currentText = (elements.getOrNull(idx) as? CaptionItem)?.text
-                    if (!movedBeyondTap && event.actionMasked == MotionEvent.ACTION_UP && currentText != null) {
+                    val caption = elements.getOrNull(idx) as? CaptionItem
+                    if (!movedBeyondTap && event.actionMasked == MotionEvent.ACTION_UP && caption != null) {
                         if (undoStack.isNotEmpty()) undoStack.removeAt(undoStack.lastIndex)
-                        onCaptionTap?.invoke(idx, currentText)
+                        onCaptionTap?.invoke(idx, caption.text, caption.color, caption.scale)
                     }
                     invalidate()
                     return true
