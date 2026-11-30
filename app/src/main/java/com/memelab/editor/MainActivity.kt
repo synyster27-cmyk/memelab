@@ -1247,4 +1247,88 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
             }
 
             MotionEvent.ACTION_MOVE -> {
-                if (hypot(x - downX, y - downY)
+                if (hypot(x - downX, y - downY) > 14f) {
+                    movedBeyondTap = true
+                }
+
+                val capIdx = draggedCaptionIndex
+                val caption = capIdx?.let { elements.getOrNull(it) as? CaptionItem }
+                if (caption != null && width > 0 && height > 0) {
+                    caption.xRatio = (x / width).coerceIn(0.08f, 0.92f)
+                    caption.yRatio = (y / height).coerceIn(0.08f, 0.92f)
+                    invalidate()
+                    return true
+                }
+
+                val imgIdx = draggedImageIndex
+                val imgLayer = imgIdx?.let { elements.getOrNull(it) as? ImageLayer }
+                if (imgLayer != null && width > 0 && height > 0) {
+                    if (event.pointerCount >= 2) {
+                        val dist = pointerDistance(event)
+                        val angle = pointerAngleDeg(event)
+                        if (pinchInitialDist <= 0f) {
+                            pinchInitialDist = dist.coerceAtLeast(1f)
+                            pinchInitialScale = imgLayer.userScale
+                            pinchInitialAngle = angle
+                            pinchInitialRotation = imgLayer.rotationDeg
+                        } else if (dist > 1f) {
+                            imgLayer.userScale = (pinchInitialScale * (dist / pinchInitialDist)).coerceIn(0.15f, 4.0f)
+                            imgLayer.rotationDeg = (pinchInitialRotation + (angle - pinchInitialAngle)) % 360f
+                        }
+                        val midX = (event.getX(0) + event.getX(1)) * 0.5f
+                        val midY = (event.getY(0) + event.getY(1)) * 0.5f
+                        imgLayer.xRatio = (midX / width).coerceIn(0.02f, 0.98f)
+                        imgLayer.yRatio = (midY / height).coerceIn(0.02f, 0.98f)
+                    } else {
+                        imgLayer.xRatio = ((x - dragOffsetX) / width).coerceIn(0.02f, 0.98f)
+                        imgLayer.yRatio = ((y - dragOffsetY) / height).coerceIn(0.02f, 0.98f)
+                    }
+                    invalidate()
+                    return true
+                }
+            }
+
+            MotionEvent.ACTION_POINTER_UP -> {
+                pinchInitialDist = 0f
+                val imgLayer = draggedImageIndex?.let { elements.getOrNull(it) as? ImageLayer }
+                if (imgLayer != null && event.pointerCount >= 2) {
+                    val remainingIdx = if (event.actionIndex == 0) 1 else 0
+                    dragOffsetX = event.getX(remainingIdx) - (width * imgLayer.xRatio)
+                    dragOffsetY = event.getY(remainingIdx) - (height * imgLayer.yRatio)
+                }
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val capIdx = draggedCaptionIndex
+                if (capIdx != null) {
+                    draggedCaptionIndex = null
+                    val caption = elements.getOrNull(capIdx) as? CaptionItem
+                    if (!movedBeyondTap && event.actionMasked == MotionEvent.ACTION_UP && caption != null) {
+                        if (undoStack.isNotEmpty()) undoStack.removeAt(undoStack.lastIndex)
+                        onCaptionTap?.invoke(capIdx, caption.text, caption.color, caption.scale)
+                    }
+                    invalidate()
+                    return true
+                }
+
+                if (draggedImageIndex != null) {
+                    if (!movedBeyondTap && undoStack.isNotEmpty()) {
+                        undoStack.removeAt(undoStack.lastIndex)
+                    }
+                    draggedImageIndex = null
+                    pinchInitialDist = 0f
+                    invalidate()
+                    return true
+                }
+            }
+        }
+        return true
+    }
+
+    fun exportBitmap(includeSelectionGuides: Boolean = false): Bitmap {
+        val out = Bitmap.createBitmap(maxOf(width, 1), maxOf(height, 1), Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        renderArtwork(canvas, includeSelectionGuides = includeSelectionGuides)
+        return out
+    }
+}
