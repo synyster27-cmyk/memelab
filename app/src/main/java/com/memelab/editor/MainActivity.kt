@@ -27,7 +27,6 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.text.Editable
 import android.text.TextWatcher
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -1262,7 +1261,7 @@ class MainActivity : ComponentActivity() {
         val previewText = TextView(this).apply {
             gravity = Gravity.CENTER
             text = if (initialText.isBlank()) "PREVIEW TEXT" else initialText.uppercase()
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f * activeScale)
+            textSize = 18f * activeScale
             setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD))
             setTextColor(activeColor)
             setShadowLayer(4f, 0f, 3f, Color.BLACK)
@@ -1377,7 +1376,7 @@ class MainActivity : ComponentActivity() {
                     val nextScale: Float = (p + 50) / 100f
                     activeScale = nextScale
                     scaleLabel.text = "Scale: ${(nextScale * 100f).toInt()}%"
-                    previewText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f * nextScale)
+                    previewText.textSize = 18f * nextScale
                 }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}
