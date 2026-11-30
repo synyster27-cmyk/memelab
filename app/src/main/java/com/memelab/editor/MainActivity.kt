@@ -393,7 +393,6 @@ class MainActivity : ComponentActivity() {
         })
         captionSheet.addView(topHeader)
 
-        // Live preview card inside the sheet
         val previewBox = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 cornerRadius = dp(12).toFloat()
@@ -422,7 +421,6 @@ class MainActivity : ComponentActivity() {
         ))
         captionSheet.addView(previewBox)
 
-        // Styled dark text field
         val input = EditText(this).apply {
             hint = "Write your caption..."
             setText(initialText)
@@ -453,7 +451,6 @@ class MainActivity : ComponentActivity() {
         }
         captionSheet.addView(input)
 
-        // Color strip inside sheet
         val colorScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             layoutParams = LinearLayout.LayoutParams(
@@ -523,7 +520,6 @@ class MainActivity : ComponentActivity() {
         colorScroll.addView(colorRow)
         captionSheet.addView(colorScroll)
 
-        // Size slider row
         val scaleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -557,7 +553,6 @@ class MainActivity : ComponentActivity() {
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         captionSheet.addView(scaleRow)
 
-        // Action row
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -614,8 +609,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showImageDrawerDialog(index: Int) {
-        val info = editor.getImageInfo(index) ?: return
-        var workingScale = info.userScale
+        var workingScale = editor.getImageScaleAt(index) ?: return
 
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1012,7 +1006,7 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
         drawingTargetImageIndex = if (elements.getOrNull(index) is ImageLayer) index else null
     }
 
-    fun getImageInfo(index: Int): ImageLayer? = elements.getOrNull(index) as? ImageLayer
+    fun getImageScaleAt(index: Int): Float? = (elements.getOrNull(index) as? ImageLayer)?.userScale
 
     fun setImageScaleAt(index: Int, newScale: Float) {
         val layer = elements.getOrNull(index) as? ImageLayer ?: return
