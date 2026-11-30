@@ -11,7 +11,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
-import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -46,8 +45,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var editor: MemeCanvasView
     private lateinit var brushSizeLabel: TextView
     private lateinit var captionSheet: LinearLayout
-    private lateinit var layersSheet: LinearLayout
-    private lateinit var imageActionStrip: LinearLayout
     private val toolButtons = mutableMapOf<EditorTool, Button>()
     private val swatchViews = mutableListOf<Pair<Int, View>>()
 
@@ -75,7 +72,6 @@ class MainActivity : ComponentActivity() {
                     if (bitmap != null) {
                         editor.addImage(bitmap)
                         selectTool(EditorTool.MOVE)
-                        refreshLayersSheet()
                     } else {
                         Toast.makeText(this, "Couldn't decode that image", Toast.LENGTH_SHORT).show()
                     }
@@ -106,7 +102,6 @@ class MainActivity : ComponentActivity() {
             )
         }
 
-        // Top Bar
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -122,18 +117,12 @@ class MainActivity : ComponentActivity() {
         }
 
         header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(pillButton("Undo", Color.parseColor("#262B3A")) {
-            editor.undo()
-            refreshLayersSheet()
-        }.apply {
+        header.addView(pillButton("Undo", Color.parseColor("#262B3A")) { editor.undo() }.apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply {
                 marginEnd = dp(6)
             }
         })
-        header.addView(pillButton("Redo", Color.parseColor("#262B3A")) {
-            editor.redo()
-            refreshLayersSheet()
-        }.apply {
+        header.addView(pillButton("Redo", Color.parseColor("#262B3A")) { editor.redo() }.apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply {
                 marginEnd = dp(8)
             }
@@ -143,7 +132,6 @@ class MainActivity : ComponentActivity() {
         })
         root.addView(header)
 
-        // Canvas Stage + Quick Image Strip + Layers Sheet + Caption Sheet
         editor = MemeCanvasView(this).apply {
             setColor(selectedColor)
             setTool(selectedTool)
@@ -154,12 +142,6 @@ class MainActivity : ComponentActivity() {
                     initialColor = currentColor,
                     initialScale = currentScale
                 )
-            }
-            onActiveImageChanged = { hasSelectedImage ->
-                imageActionStrip.visibility = if (hasSelectedImage) View.VISIBLE else View.GONE
-            }
-            onElementsMutated = {
-                refreshLayersSheet()
             }
             onColorSampled = { sampledColor, finishedPicking ->
                 applySelectedColor(sampledColor)
@@ -178,20 +160,6 @@ class MainActivity : ComponentActivity() {
             addView(editor, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
 
-        imageActionStrip = buildImageQuickStrip()
-
-        layersSheet = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-            elevation = dp(12).toFloat()
-            background = GradientDrawable().apply {
-                cornerRadius = dp(18).toFloat()
-                setColor(Color.parseColor("#141822"))
-                setStroke(dp(1), Color.parseColor("#2E3548"))
-            }
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-        }
-
         captionSheet = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -208,20 +176,6 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(stageDark)
             setPadding(dp(12), dp(10), dp(12), dp(10))
             addView(canvasCard, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            addView(imageActionStrip, FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            ).apply {
-                topMargin = dp(8)
-            })
-            addView(layersSheet, FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM
-            ).apply {
-                setMargins(dp(8), dp(8), dp(8), dp(8))
-            })
             addView(captionSheet, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -232,14 +186,12 @@ class MainActivity : ComponentActivity() {
         }
         root.addView(stage, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        // Bottom Controls Panel
         val bottomPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(surfaceDark)
             setPadding(0, dp(10), 0, dp(12))
         }
 
-        // Brush / Eraser Size Row
         val sizeRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -270,7 +222,6 @@ class MainActivity : ComponentActivity() {
         sizeRow.addView(seekBar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         bottomPanel.addView(sizeRow)
 
-        // Color Swatches Row (no Picker button)
         val colorScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             setPadding(dp(14), dp(2), dp(14), dp(8))
@@ -297,7 +248,6 @@ class MainActivity : ComponentActivity() {
         colorScroll.addView(colorRow)
         bottomPanel.addView(colorScroll)
 
-        // Single-Row Scrollable Tool Dock
         val toolScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             setPadding(dp(12), dp(2), dp(12), dp(4))
@@ -308,14 +258,10 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        toolRow.addView(toolActionButton("Layers", null) {
-            toggleLayersSheet()
-        })
         toolRow.addView(toolActionButton("Image", R.drawable.ic_add_photo_plus) {
             imagePicker.launch("image/*")
         })
         toolRow.addView(toolActionButton("Text", R.drawable.ic_text) {
-            layersSheet.visibility = View.GONE
             openCaptionSheet(
                 editingIndex = null,
                 initialText = "",
@@ -340,7 +286,6 @@ class MainActivity : ComponentActivity() {
 
         toolRow.addView(toolActionButton("Clear", R.drawable.ic_clear) {
             editor.clearArtwork()
-            refreshLayersSheet()
         })
         toolScroll.addView(toolRow)
         bottomPanel.addView(toolScroll)
@@ -370,221 +315,6 @@ class MainActivity : ComponentActivity() {
                 insets
             }
         }
-    }
-
-    private fun toggleLayersSheet() {
-        captionSheet.visibility = View.GONE
-        if (layersSheet.visibility == View.VISIBLE) {
-            layersSheet.visibility = View.GONE
-        } else {
-            refreshLayersSheet()
-            layersSheet.visibility = View.VISIBLE
-        }
-    }
-
-    private fun refreshLayersSheet() {
-        if (!::layersSheet.isInitialized || layersSheet.visibility != View.VISIBLE) return
-        layersSheet.removeAllViews()
-
-        val headerRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dp(8)
-            }
-        }
-        headerRow.addView(TextView(this).apply {
-            text = "Layers"
-            textSize = 14f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-
-        headerRow.addView(Button(this).apply {
-            text = "+ Photo"
-            textSize = 11f
-            isAllCaps = false
-            maxLines = 1
-            minimumWidth = 0
-            minWidth = 0
-            minimumHeight = 0
-            minHeight = 0
-            setPadding(dp(10), 0, dp(10), 0)
-            setTextColor(Color.WHITE)
-            backgroundTintList = ColorStateList.valueOf(Color.parseColor("#7C3AED"))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)).apply {
-                marginEnd = dp(6)
-            }
-            setOnClickListener { imagePicker.launch("image/*") }
-        })
-
-        headerRow.addView(Button(this).apply {
-            text = "Done"
-            textSize = 11f
-            isAllCaps = false
-            maxLines = 1
-            minimumWidth = 0
-            minWidth = 0
-            minimumHeight = 0
-            minHeight = 0
-            setPadding(dp(10), 0, dp(10), 0)
-            setTextColor(Color.parseColor("#C5CCE0"))
-            backgroundTintList = ColorStateList.valueOf(Color.parseColor("#242938"))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30))
-            setOnClickListener { layersSheet.visibility = View.GONE }
-        })
-        layersSheet.addView(headerRow)
-
-        val summaries = editor.getLayerSummaries()
-        val activeIdx = editor.getActiveLayerIndex()
-
-        if (summaries.isEmpty()) {
-            layersSheet.addView(TextView(this).apply {
-                text = "No layers yet. Tap + Photo or Text to start."
-                textSize = 12f
-                setTextColor(Color.parseColor("#8D96B2"))
-                setPadding(0, dp(6), 0, dp(6))
-            })
-            return
-        }
-
-        // Layer stack pills (topmost layer shown first, like Picsart)
-        val layerScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dp(8)
-            }
-        }
-        val layerRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
-        summaries.asReversed().forEach { info ->
-            val isSelected = info.index == activeIdx
-            layerRow.addView(Button(this).apply {
-                text = info.label
-                textSize = 11f
-                isAllCaps = false
-                maxLines = 1
-                minimumWidth = 0
-                minWidth = 0
-                minimumHeight = 0
-                minHeight = 0
-                setPadding(dp(10), 0, dp(10), 0)
-                setTextColor(Color.WHITE)
-                backgroundTintList = ColorStateList.valueOf(
-                    if (isSelected) Color.parseColor("#7C3AED") else Color.parseColor("#252A3A")
-                )
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)).apply {
-                    marginEnd = dp(6)
-                }
-                setOnClickListener {
-                    editor.selectLayer(info.index)
-                    selectTool(EditorTool.MOVE)
-                    refreshLayersSheet()
-                }
-            })
-        }
-        layerScroll.addView(layerRow)
-        layersSheet.addView(layerScroll)
-
-        // Active layer quick controls: Reorder, Rotate, Resize, Edit/Draw, Delete
-        val controlsRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
-        fun miniBtn(label: String, bgHex: String = "#252A3A", action: () -> Unit): Button =
-            Button(this).apply {
-                text = label
-                textSize = 11f
-                isAllCaps = false
-                maxLines = 1
-                minimumWidth = 0
-                minWidth = 0
-                minimumHeight = 0
-                minHeight = 0
-                setPadding(dp(9), 0, dp(9), 0)
-                setTextColor(Color.WHITE)
-                backgroundTintList = ColorStateList.valueOf(Color.parseColor(bgHex))
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)).apply {
-                    marginEnd = dp(6)
-                }
-                setOnClickListener { action() }
-            }
-
-        controlsRow.addView(miniBtn("Up ▲") {
-            editor.moveLayerUp()
-            refreshLayersSheet()
-        })
-        controlsRow.addView(miniBtn("Down ▼") {
-            editor.moveLayerDown()
-            refreshLayersSheet()
-        })
-        controlsRow.addView(miniBtn("Rot -15°") {
-            editor.rotateActiveImageBy(-15f)
-        })
-        controlsRow.addView(miniBtn("Rot +15°") {
-            editor.rotateActiveImageBy(15f)
-        })
-        controlsRow.addView(miniBtn("Delete", "#B91C1C") {
-            editor.deleteActiveLayer()
-            refreshLayersSheet()
-        })
-
-        layersSheet.addView(controlsRow)
-    }
-
-    private fun buildImageQuickStrip(): LinearLayout {
-        val strip = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            visibility = View.GONE
-            elevation = dp(8).toFloat()
-            background = GradientDrawable().apply {
-                cornerRadius = dp(999).toFloat()
-                setColor(Color.parseColor("#E6141822"))
-                setStroke(dp(1), Color.parseColor("#343C52"))
-            }
-            setPadding(dp(8), dp(4), dp(8), dp(4))
-        }
-
-        fun chip(label: String, bgHex: String = "#262B3A", onClick: () -> Unit): Button =
-            Button(this).apply {
-                text = label
-                textSize = 11f
-                isAllCaps = false
-                maxLines = 1
-                setTextColor(Color.WHITE)
-                backgroundTintList = ColorStateList.valueOf(Color.parseColor(bgHex))
-                minimumWidth = 0
-                minWidth = 0
-                minimumHeight = 0
-                minHeight = 0
-                setPadding(dp(9), 0, dp(9), 0)
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(28)).apply {
-                    marginEnd = dp(4)
-                }
-                setOnClickListener { onClick() }
-            }
-
-        strip.addView(chip("1:1") { editor.cropSelectedImageAspect(1f) })
-        strip.addView(chip("4:3") { editor.cropSelectedImageAspect(4f / 3f) })
-        strip.addView(chip("16:9") { editor.cropSelectedImageAspect(16f / 9f) })
-        strip.addView(chip("Full") { editor.cropSelectedImageAspect(null) })
-        strip.addView(chip("Rot +15°") { editor.rotateActiveImageBy(15f) })
-        strip.addView(chip("Front") { editor.bringSelectedImageToFront() })
-        strip.addView(chip("Delete", "#B91C1C") { editor.deleteSelectedImage() }.apply {
-            (layoutParams as LinearLayout.LayoutParams).marginEnd = 0
-        })
-        return strip
     }
 
     private fun openCaptionSheet(
@@ -788,7 +518,6 @@ class MainActivity : ComponentActivity() {
                 setOnClickListener {
                     editor.removeElementAt(editingIndex)
                     captionSheet.visibility = View.GONE
-                    refreshLayersSheet()
                 }
             })
         }
@@ -809,7 +538,6 @@ class MainActivity : ComponentActivity() {
                     }
                     captionSheet.visibility = View.GONE
                     selectTool(EditorTool.MOVE)
-                    refreshLayersSheet()
                 } else {
                     Toast.makeText(this@MainActivity, "Type a caption first", Toast.LENGTH_SHORT).show()
                 }
@@ -922,14 +650,11 @@ class MainActivity : ComponentActivity() {
 
 enum class EditorTool { MOVE, BRUSH, ERASER, EYEDROPPER }
 
-data class LayerSummary(val index: Int, val label: String)
-
 private sealed interface CanvasElement {
     fun cloneItem(): CanvasElement
 }
 
 private data class ImageLayer(
-    val title: String,
     var bitmap: Bitmap,
     val originalBitmap: Bitmap,
     var xRatio: Float,
@@ -964,8 +689,6 @@ private data class CaptionItem(
 
 class MemeCanvasView(context: android.content.Context) : View(context) {
     var onCaptionTap: ((Int, String, Int, Float) -> Unit)? = null
-    var onActiveImageChanged: ((Boolean) -> Unit)? = null
-    var onElementsMutated: (() -> Unit)? = null
     var onColorSampled: ((Int, Boolean) -> Unit)? = null
 
     private val elements = mutableListOf<CanvasElement>()
@@ -976,7 +699,6 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
     private var color = Color.RED
     private var brushSize = 18f
     private var activeStroke: StrokeElement? = null
-    private var activeLayerIndex: Int? = null
     private var selectedImageIndex: Int? = null
     private var draggedCaptionIndex: Int? = null
     private var draggedImageIndex: Int? = null
@@ -1007,78 +729,22 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
         isFilterBitmap = true
     }
 
-    init {
-        setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+    private val imageDrawPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        isFilterBitmap = true
     }
 
-    fun getActiveLayerIndex(): Int? = activeLayerIndex
-
-    fun getLayerSummaries(): List<LayerSummary> {
-        var photoCounter = 0
-        return elements.mapIndexed { idx, item ->
-            val label = when (item) {
-                is ImageLayer -> {
-                    photoCounter++
-                    "Photo $photoCounter"
-                }
-                is CaptionItem -> "Text: ${item.text.take(10)}"
-                is StrokeElement -> "Draw"
-            }
-            LayerSummary(idx, label)
-        }
+    private val eraserPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+        color = Color.TRANSPARENT
     }
 
-    fun selectLayer(index: Int) {
-        if (index !in elements.indices) return
-        activeLayerIndex = index
-        selectedImageIndex = if (elements[index] is ImageLayer) index else null
-        notifySelectedImageState()
-        invalidate()
-    }
-
-    fun moveLayerUp() {
-        val idx = activeLayerIndex ?: return
-        if (idx !in elements.indices || idx >= elements.lastIndex) return
-        saveState()
-        val item = elements.removeAt(idx)
-        val nextIdx = idx + 1
-        elements.add(nextIdx, item)
-        activeLayerIndex = nextIdx
-        if (item is ImageLayer) selectedImageIndex = nextIdx
-        notifySelectedImageState()
-        invalidate()
-    }
-
-    fun moveLayerDown() {
-        val idx = activeLayerIndex ?: return
-        if (idx !in elements.indices || idx <= 0) return
-        saveState()
-        val item = elements.removeAt(idx)
-        val prevIdx = idx - 1
-        elements.add(prevIdx, item)
-        activeLayerIndex = prevIdx
-        if (item is ImageLayer) selectedImageIndex = prevIdx
-        notifySelectedImageState()
-        invalidate()
-    }
-
-    fun rotateActiveImageBy(deltaDeg: Float) {
-        val idx = selectedImageIndex ?: activeLayerIndex ?: return
-        val layer = elements.getOrNull(idx) as? ImageLayer ?: return
-        saveState()
-        layer.rotationDeg = (layer.rotationDeg + deltaDeg) % 360f
-        invalidate()
-    }
-
-    fun deleteActiveLayer() {
-        val idx = activeLayerIndex ?: selectedImageIndex ?: return
-        removeElementAt(idx)
-    }
-
-    private fun notifySelectedImageState() {
-        val valid = selectedImageIndex?.let { elements.getOrNull(it) is ImageLayer } == true
-        if (!valid) selectedImageIndex = null
-        onActiveImageChanged?.invoke(valid)
+    private val imageBrushPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
     }
 
     fun setTool(value: EditorTool) {
@@ -1097,61 +763,6 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
         brushSize = value.coerceIn(2f, 110f)
     }
 
-    fun cropSelectedImageAspect(aspectRatio: Float?) {
-        val index = selectedImageIndex ?: return
-        val layer = elements.getOrNull(index) as? ImageLayer ?: return
-        saveState()
-        val source = layer.originalBitmap
-        if (aspectRatio == null) {
-            layer.bitmap = source.copy(Bitmap.Config.ARGB_8888, true)
-            invalidate()
-            return
-        }
-
-        val srcW = source.width
-        val srcH = source.height
-        val srcRatio = srcW.toFloat() / srcH.toFloat()
-
-        val cropRect = if (srcRatio > aspectRatio) {
-            val targetW = (srcH * aspectRatio).toInt().coerceAtLeast(1)
-            val left = ((srcW - targetW) / 2).coerceAtLeast(0)
-            Rect(left, 0, (left + targetW).coerceAtMost(srcW), srcH)
-        } else {
-            val targetH = (srcW / aspectRatio).toInt().coerceAtLeast(1)
-            val top = ((srcH - targetH) / 2).coerceAtLeast(0)
-            Rect(0, top, srcW, (top + targetH).coerceAtMost(srcH))
-        }
-
-        layer.bitmap = Bitmap.createBitmap(
-            source,
-            cropRect.left,
-            cropRect.top,
-            cropRect.width().coerceAtLeast(1),
-            cropRect.height().coerceAtLeast(1)
-        ).copy(Bitmap.Config.ARGB_8888, true)
-        invalidate()
-    }
-
-    fun bringSelectedImageToFront() {
-        val index = selectedImageIndex ?: return
-        if (index !in elements.indices) return
-        val item = elements[index]
-        if (item !is ImageLayer) return
-        saveState()
-        elements.removeAt(index)
-        elements.add(item)
-        selectedImageIndex = elements.lastIndex
-        activeLayerIndex = elements.lastIndex
-        notifySelectedImageState()
-        onElementsMutated?.invoke()
-        invalidate()
-    }
-
-    fun deleteSelectedImage() {
-        val index = selectedImageIndex ?: return
-        removeElementAt(index)
-    }
-
     private fun snapshot(): List<CanvasElement> = elements.map { it.cloneItem() }
 
     private fun saveState() {
@@ -1165,9 +776,7 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
             redoStack.add(snapshot())
             elements.clear()
             elements.addAll(undoStack.removeAt(undoStack.lastIndex))
-            activeLayerIndex = elements.indices.lastOrNull()
-            selectedImageIndex = activeLayerIndex?.takeIf { elements[it] is ImageLayer }
-            notifySelectedImageState()
+            selectedImageIndex = elements.indices.lastOrNull { elements[it] is ImageLayer }
             invalidate()
         }
     }
@@ -1177,9 +786,7 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
             undoStack.add(snapshot())
             elements.clear()
             elements.addAll(redoStack.removeAt(redoStack.lastIndex))
-            activeLayerIndex = elements.indices.lastOrNull()
-            selectedImageIndex = activeLayerIndex?.takeIf { elements[it] is ImageLayer }
-            notifySelectedImageState()
+            selectedImageIndex = elements.indices.lastOrNull { elements[it] is ImageLayer }
             invalidate()
         }
     }
@@ -1198,14 +805,17 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
         } else {
             bitmap
         }
-        val mutableMain = scaled.copy(Bitmap.Config.ARGB_8888, true)
-        val mutableBackup = scaled.copy(Bitmap.Config.ARGB_8888, true)
+        val mutableMain = scaled.copy(Bitmap.Config.ARGB_8888, true).apply {
+            setHasAlpha(true)
+        }
+        val mutableBackup = scaled.copy(Bitmap.Config.ARGB_8888, true).apply {
+            setHasAlpha(true)
+        }
 
         val existingImages = elements.count { it is ImageLayer }
         val shift = ((existingImages % 4) - 1.5f) * 0.05f
         elements.add(
             ImageLayer(
-                title = "Photo ${existingImages + 1}",
                 bitmap = mutableMain,
                 originalBitmap = mutableBackup,
                 xRatio = (0.5f + shift).coerceIn(0.2f, 0.8f),
@@ -1215,8 +825,6 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
             )
         )
         selectedImageIndex = elements.lastIndex
-        activeLayerIndex = elements.lastIndex
-        notifySelectedImageState()
         invalidate()
     }
 
@@ -1229,9 +837,6 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
             else -> (0.28f + (existingCount % 4) * 0.14f)
         }
         elements.add(CaptionItem(text.uppercase(), captionColor, 0.5f, yRatio, scale.coerceIn(0.5f, 2.0f)))
-        activeLayerIndex = elements.lastIndex
-        selectedImageIndex = null
-        notifySelectedImageState()
         invalidate()
     }
 
@@ -1251,8 +856,6 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
             if (selectedImageIndex == index) {
                 selectedImageIndex = elements.indexOfLast { it is ImageLayer }.takeIf { it >= 0 }
             }
-            activeLayerIndex = elements.indices.lastOrNull()
-            notifySelectedImageState()
             invalidate()
         }
     }
@@ -1261,8 +864,6 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
         saveState()
         elements.clear()
         selectedImageIndex = null
-        activeLayerIndex = null
-        notifySelectedImageState()
         invalidate()
     }
 
@@ -1313,19 +914,14 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
         val m = imageMetrics(layer)
         val bmpBrushWidth = (brushSize / m.totalScale).coerceAtLeast(2f)
         val bmpCanvas = Canvas(layer.bitmap)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-            strokeWidth = bmpBrushWidth
-            if (tool == EditorTool.ERASER) {
-                xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
-                color = Color.TRANSPARENT
-            } else {
-                color = this@MemeCanvasView.color
-            }
+        if (tool == EditorTool.ERASER) {
+            eraserPaint.strokeWidth = bmpBrushWidth
+            bmpCanvas.drawLine(fromBx, fromBy, toBx, toBy, eraserPaint)
+        } else {
+            imageBrushPaint.strokeWidth = bmpBrushWidth
+            imageBrushPaint.color = this@MemeCanvasView.color
+            bmpCanvas.drawLine(fromBx, fromBy, toBx, toBy, imageBrushPaint)
         }
-        bmpCanvas.drawLine(fromBx, fromBy, toBx, toBy, p)
     }
 
     private fun renderArtwork(canvas: Canvas, includeSelectionGuides: Boolean) {
@@ -1354,7 +950,7 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
             postRotate(layer.rotationDeg)
             postTranslate(m.cx, m.cy)
         }
-        canvas.drawBitmap(layer.bitmap, matrix, paint)
+        canvas.drawBitmap(layer.bitmap, matrix, imageDrawPaint)
     }
 
     private fun drawImageSelectionOutline(canvas: Canvas, layer: ImageLayer) {
@@ -1546,11 +1142,9 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
                         ?: selectedImageIndex?.takeIf { elements.getOrNull(it) is ImageLayer }
 
                     val targetLayer = targetIdx?.let { elements.getOrNull(it) as? ImageLayer }
-                    if (targetLayer != null && isPointInsideImage(targetLayer, x, y)) {
+                    if (targetLayer != null && (tool == EditorTool.ERASER || isPointInsideImage(targetLayer, x, y))) {
                         saveState()
                         selectedImageIndex = targetIdx
-                        activeLayerIndex = targetIdx
-                        notifySelectedImageState()
                         drawingImageIndex = targetIdx
                         val pt = viewToBitmapPoint(targetLayer, x, y)
                         if (pt != null) {
@@ -1594,10 +1188,7 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
                         invalidate()
                         return true
                     }
-                    activeStroke?.let {
-                        elements.add(it)
-                        activeLayerIndex = elements.lastIndex
-                    }
+                    activeStroke?.let { elements.add(it) }
                     activeStroke = null
                     invalidate()
                     return true
@@ -1619,7 +1210,6 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
                 if (touchedCaption != null) {
                     saveState()
                     draggedCaptionIndex = touchedCaption
-                    activeLayerIndex = touchedCaption
                     return true
                 }
 
@@ -1627,8 +1217,6 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
                 if (touchedImage != null) {
                     saveState()
                     selectedImageIndex = touchedImage
-                    activeLayerIndex = touchedImage
-                    notifySelectedImageState()
                     draggedImageIndex = touchedImage
                     val layer = elements[touchedImage] as ImageLayer
                     dragOffsetX = x - (width * layer.xRatio)
@@ -1638,7 +1226,6 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
                 }
 
                 selectedImageIndex = null
-                notifySelectedImageState()
                 invalidate()
                 return true
             }
@@ -1660,88 +1247,4 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
             }
 
             MotionEvent.ACTION_MOVE -> {
-                if (hypot(x - downX, y - downY) > 14f) {
-                    movedBeyondTap = true
-                }
-
-                val capIdx = draggedCaptionIndex
-                val caption = capIdx?.let { elements.getOrNull(it) as? CaptionItem }
-                if (caption != null && width > 0 && height > 0) {
-                    caption.xRatio = (x / width).coerceIn(0.08f, 0.92f)
-                    caption.yRatio = (y / height).coerceIn(0.08f, 0.92f)
-                    invalidate()
-                    return true
-                }
-
-                val imgIdx = draggedImageIndex
-                val imgLayer = imgIdx?.let { elements.getOrNull(it) as? ImageLayer }
-                if (imgLayer != null && width > 0 && height > 0) {
-                    if (event.pointerCount >= 2) {
-                        val dist = pointerDistance(event)
-                        val angle = pointerAngleDeg(event)
-                        if (pinchInitialDist <= 0f) {
-                            pinchInitialDist = dist.coerceAtLeast(1f)
-                            pinchInitialScale = imgLayer.userScale
-                            pinchInitialAngle = angle
-                            pinchInitialRotation = imgLayer.rotationDeg
-                        } else if (dist > 1f) {
-                            imgLayer.userScale = (pinchInitialScale * (dist / pinchInitialDist)).coerceIn(0.15f, 4.0f)
-                            imgLayer.rotationDeg = (pinchInitialRotation + (angle - pinchInitialAngle)) % 360f
-                        }
-                        val midX = (event.getX(0) + event.getX(1)) * 0.5f
-                        val midY = (event.getY(0) + event.getY(1)) * 0.5f
-                        imgLayer.xRatio = (midX / width).coerceIn(0.02f, 0.98f)
-                        imgLayer.yRatio = (midY / height).coerceIn(0.02f, 0.98f)
-                    } else {
-                        imgLayer.xRatio = ((x - dragOffsetX) / width).coerceIn(0.02f, 0.98f)
-                        imgLayer.yRatio = ((y - dragOffsetY) / height).coerceIn(0.02f, 0.98f)
-                    }
-                    invalidate()
-                    return true
-                }
-            }
-
-            MotionEvent.ACTION_POINTER_UP -> {
-                pinchInitialDist = 0f
-                val imgLayer = draggedImageIndex?.let { elements.getOrNull(it) as? ImageLayer }
-                if (imgLayer != null && event.pointerCount >= 2) {
-                    val remainingIdx = if (event.actionIndex == 0) 1 else 0
-                    dragOffsetX = event.getX(remainingIdx) - (width * imgLayer.xRatio)
-                    dragOffsetY = event.getY(remainingIdx) - (height * imgLayer.yRatio)
-                }
-            }
-
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                val capIdx = draggedCaptionIndex
-                if (capIdx != null) {
-                    draggedCaptionIndex = null
-                    val caption = elements.getOrNull(capIdx) as? CaptionItem
-                    if (!movedBeyondTap && event.actionMasked == MotionEvent.ACTION_UP && caption != null) {
-                        if (undoStack.isNotEmpty()) undoStack.removeAt(undoStack.lastIndex)
-                        onCaptionTap?.invoke(capIdx, caption.text, caption.color, caption.scale)
-                    }
-                    invalidate()
-                    return true
-                }
-
-                if (draggedImageIndex != null) {
-                    if (!movedBeyondTap && undoStack.isNotEmpty()) {
-                        undoStack.removeAt(undoStack.lastIndex)
-                    }
-                    draggedImageIndex = null
-                    pinchInitialDist = 0f
-                    invalidate()
-                    return true
-                }
-            }
-        }
-        return true
-    }
-
-    fun exportBitmap(includeSelectionGuides: Boolean = false): Bitmap {
-        val out = Bitmap.createBitmap(maxOf(width, 1), maxOf(height, 1), Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        renderArtwork(canvas, includeSelectionGuides = includeSelectionGuides)
-        return out
-    }
-}
+                if (hypot(x - downX, y - downY)
