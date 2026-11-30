@@ -615,8 +615,13 @@ class MainActivity : ComponentActivity() {
         }
         colorSheet.addView(quickSwatchesRow)
 
+        // FIXED: Gravity is assigned separately, not passed as the Float weight.
         val wheelView = ColorWheelDiamondView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(196), dp(196), Gravity.CENTER_HORIZONTAL).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                dp(196),
+                dp(196)
+            ).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
                 bottomMargin = dp(10)
             }
         }
@@ -1960,8 +1965,9 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
         redoStack.clear()
     }
 
+    // FIXED: Explicitly handle the nullable activeLayerIndex.
     private fun syncActiveAfterHistory() {
-        if (activeLayerIndex !in elements.indices) {
+        if (activeLayerIndex == null || activeLayerIndex !in elements.indices) {
             activeLayerIndex = elements.indices.lastOrNull()
         }
         onLayersChanged?.invoke()
