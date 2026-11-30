@@ -1206,7 +1206,7 @@ class MainActivity : ComponentActivity() {
     ) {
         colorSheet.visibility = View.GONE
         var activeColor = initialColor
-        var activeScale = initialScale.coerceIn(0.5f, 2.0f)
+        var activeScale: Float = initialScale.coerceIn(0.5f, 2.0f)
 
         captionSheet.removeAllViews()
         captionSheet.visibility = View.VISIBLE
@@ -1375,10 +1375,11 @@ class MainActivity : ComponentActivity() {
             progress = initialProgress
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
-                    activeScale = (p + 50) / 100f
-                    scaleLabel.text = "Scale: ${(activeScale * 100f).toInt()}%"
-                    previewText.scaleX = activeScale
-                    previewText.scaleY = activeScale
+                    val nextScale: Float = (p + 50) / 100f
+                    activeScale = nextScale
+                    scaleLabel.text = "Scale: ${(nextScale * 100f).toInt()}%"
+                    previewText.scaleX = nextScale
+                    previewText.scaleY = nextScale
                 }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}
