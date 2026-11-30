@@ -130,7 +130,9 @@ class MainActivity : ComponentActivity() {
         editor = MemeCanvasView(this).apply {
             setColor(selectedColor)
             setTool(selectedTool)
-            onCaptionTap = { caption -> showCaptionEditDialog(caption) }
+            onCaptionTap = { index, currentText ->
+                showCaptionEditDialog(index, currentText)
+            }
         }
 
         val canvasCard = FrameLayout(this).apply {
@@ -255,7 +257,6 @@ class MainActivity : ComponentActivity() {
 
         selectTool(EditorTool.BRUSH)
 
-        // Keep top bar clear of status bar and bottom panel clear of navigation/gesture bar
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             root.setOnApplyWindowInsetsListener { _, insets ->
                 val sysBars = insets.getInsets(WindowInsets.Type.systemBars())
@@ -358,9 +359,9 @@ class MainActivity : ComponentActivity() {
             .show()
     }
 
-    private fun showCaptionEditDialog(caption: MemeCanvasView.CaptionItem) {
+    private fun showCaptionEditDialog(index: Int, currentText: String) {
         val input = EditText(this).apply {
-            setText(caption.text)
+            setText(currentText)
             setSelection(text.length)
             setPadding(dp(16), dp(12), dp(16), dp(12))
         }
@@ -370,11 +371,11 @@ class MainActivity : ComponentActivity() {
             .setPositiveButton("Save") { _, _ ->
                 val updated = input.text.toString().trim()
                 if (updated.isNotEmpty()) {
-                    editor.updateCaption(caption, updated.uppercase(), selectedColor)
+                    editor.updateCaptionAt(index, updated.uppercase(), selectedColor)
                 }
             }
             .setNeutralButton("Delete") { _, _ ->
-                editor.removeCaption(caption)
+                editor.removeElementAt(index)
             }
             .setNegativeButton("Cancel", null)
             .show()
@@ -407,7 +408,7 @@ class MainActivity : ComponentActivity() {
 
 enum class EditorTool { BRUSH, MARKER, ERASER, LINE, RECT, CIRCLE }
 
-internal sealed interface CanvasElement {
+private sealed interface CanvasElement {
     fun cloneItem(): CanvasElement
 }
 
@@ -429,17 +430,17 @@ private data class StrokeElement(
     )
 }
 
-class MemeCanvasView(context: android.content.Context) : View(context) {
-    data class CaptionItem(
-        var text: String,
-        var color: Int,
-        var xRatio: Float,
-        var yRatio: Float
-    ) : CanvasElement {
-        override fun cloneItem(): CanvasElement = copy()
-    }
+private data class CaptionItem(
+    var text: String,
+    var color: Int,
+    var xRatio: Float,
+    var yRatio: Float
+) : CanvasElement {
+    override fun cloneItem(): CanvasElement = copy()
+}
 
-    var onCaptionTap: ((CaptionItem) -> Unit)? = null
+class MemeCanvasView(context: android.content.Context) : View(context) {
+    var onCaptionTap: ((Int, String) -> Unit)? = null
 
     private val elements = mutableListOf<CanvasElement>()
     private val undoStack = mutableListOf<List<CanvasElement>>()
@@ -449,7 +450,7 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
     private var color = Color.RED
     private var brushSize = 12f
     private var activeStroke: StrokeElement? = null
-    private var draggedCaption: CaptionItem? = null
+    private var draggedCaptionIndex: Int? = null
     private var downX = 0f
     private var downY = 0f
     private var movedBeyondTap = false
@@ -531,17 +532,20 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
         invalidate()
     }
 
-    fun updateCaption(item: CaptionItem, newText: String, newColor: Int) {
+    fun updateCaptionAt(index: Int, newText: String, newColor: Int) {
+        val item = elements.getOrNull(index) as? CaptionItem ?: return
         saveState()
         item.text = newText
         item.color = newColor
         invalidate()
     }
 
-    fun removeCaption(item: CaptionItem) {
-        saveState()
-        elements.remove(item)
-        invalidate()
+    fun removeElementAt(index: Int) {
+        if (index in elements.indices) {
+            saveState()
+            elements.removeAt(index)
+            invalidate()
+        }
     }
 
     fun clearArtwork() {
@@ -625,7 +629,7 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
         paint.textAlign = Paint.Align.LEFT
     }
 
-    private fun hitTestCaption(x: Float, y: Float): CaptionItem? {
+    private fun hitTestCaptionIndex(x: Float, y: Float): Int? {
         val textSizePx = (min(width, height) * 0.068f).coerceIn(34f, 84f)
         val hitRadius = textSizePx * 1.15f
         for (i in elements.indices.reversed()) {
@@ -634,7 +638,7 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
                 val cx = width * item.xRatio
                 val cy = height * item.yRatio - textSizePx * 0.3f
                 if (hypot(x - cx, y - cy) <= hitRadius) {
-                    return item
+                    return i
                 }
             }
         }
@@ -651,10 +655,10 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
                 downY = y
                 movedBeyondTap = false
 
-                val touchedCaption = hitTestCaption(x, y)
-                if (touchedCaption != null && tool != EditorTool.BRUSH && tool != EditorTool.MARKER && tool != EditorTool.ERASER) {
+                val touchedIndex = hitTestCaptionIndex(x, y)
+                if (touchedIndex != null && tool != EditorTool.BRUSH && tool != EditorTool.MARKER && tool != EditorTool.ERASER) {
                     saveState()
-                    draggedCaption = touchedCaption
+                    draggedCaptionIndex = touchedIndex
                     return true
                 }
 
@@ -672,7 +676,8 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
                     movedBeyondTap = true
                 }
 
-                val caption = draggedCaption
+                val idx = draggedCaptionIndex
+                val caption = idx?.let { elements.getOrNull(it) as? CaptionItem }
                 if (caption != null && width > 0 && height > 0) {
                     caption.xRatio = (x / width).coerceIn(0.1f, 0.9f)
                     caption.yRatio = (y / height).coerceIn(0.08f, 0.92f)
@@ -692,12 +697,13 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                val caption = draggedCaption
-                if (caption != null) {
-                    draggedCaption = null
-                    if (!movedBeyondTap && event.actionMasked == MotionEvent.ACTION_UP) {
+                val idx = draggedCaptionIndex
+                if (idx != null) {
+                    draggedCaptionIndex = null
+                    val currentText = (elements.getOrNull(idx) as? CaptionItem)?.text
+                    if (!movedBeyondTap && event.actionMasked == MotionEvent.ACTION_UP && currentText != null) {
                         if (undoStack.isNotEmpty()) undoStack.removeAt(undoStack.lastIndex)
-                        onCaptionTap?.invoke(caption)
+                        onCaptionTap?.invoke(idx, currentText)
                     }
                     invalidate()
                     return true
@@ -719,4 +725,3 @@ class MemeCanvasView(context: android.content.Context) : View(context) {
         return out
     }
 }
-
