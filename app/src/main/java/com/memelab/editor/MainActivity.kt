@@ -28,6 +28,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -49,11 +50,12 @@ class MainActivity : ComponentActivity() {
     private lateinit var captionSheet: LinearLayout
     private lateinit var layersPanel: LinearLayout
     private lateinit var layersListContainer: LinearLayout
+    private lateinit var layersToggleButton: ImageButton
     private lateinit var opacityLabel: TextView
     private lateinit var opacitySeekBar: SeekBar
     private var isUpdatingOpacityUi = false
 
-    private val toolButtons = mutableMapOf<EditorTool, Button>()
+    private val toolButtons = mutableMapOf<EditorTool, ImageButton>()
     private val swatchViews = mutableListOf<Pair<Int, View>>()
 
     private val palette = intArrayOf(
@@ -264,6 +266,7 @@ class MainActivity : ComponentActivity() {
         colorScroll.addView(colorRow)
         bottomPanel.addView(colorScroll)
 
+        // Clean icon-only toolbar strip matching the PicsArt bottom bar style
         val toolScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             setPadding(dp(12), dp(2), dp(12), dp(4))
@@ -274,10 +277,10 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        toolRow.addView(toolActionButton("Image", R.drawable.ic_add_photo_plus) {
+        toolRow.addView(iconOnlyButton(R.drawable.ic_add_photo_plus, "Image") {
             imagePicker.launch("image/*")
         })
-        toolRow.addView(toolActionButton("Text", R.drawable.ic_text) {
+        toolRow.addView(iconOnlyButton(R.drawable.ic_text, "Text") {
             openCaptionSheet(
                 editingIndex = null,
                 initialText = "",
@@ -287,29 +290,28 @@ class MainActivity : ComponentActivity() {
         })
 
         val modeButtons = listOf(
-            Triple(EditorTool.MOVE, "Move", null),
-            Triple(EditorTool.BRUSH, "Brush", R.drawable.ic_brush),
-            Triple(EditorTool.ERASER, "Eraser", R.drawable.ic_eraser),
-            Triple(EditorTool.EYEDROPPER, "Eyedropper", null)
+            Pair(EditorTool.MOVE, R.drawable.ic_move),
+            Pair(EditorTool.BRUSH, R.drawable.ic_brush),
+            Pair(EditorTool.ERASER, R.drawable.ic_eraser),
+            Pair(EditorTool.EYEDROPPER, R.drawable.ic_eyedropper)
         )
-        modeButtons.forEach { (mode, label, iconRes) ->
-            val btn = toolActionButton(label, iconRes) {
+        modeButtons.forEach { (mode, iconRes) ->
+            val btn = iconOnlyButton(iconRes, mode.name) {
                 selectTool(mode)
             }
             toolButtons[mode] = btn
             toolRow.addView(btn)
         }
 
-        toolRow.addView(toolActionButton("Layers", null) {
-            layersPanel.visibility = if (layersPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-            if (layersPanel.visibility == View.VISIBLE) {
-                refreshLayersPanel()
-            }
-        })
+        layersToggleButton = iconOnlyButton(R.drawable.ic_layers, "Layers") {
+            toggleLayersPanel()
+        }
+        toolRow.addView(layersToggleButton)
 
-        toolRow.addView(toolActionButton("Clear", R.drawable.ic_clear) {
+        toolRow.addView(iconOnlyButton(R.drawable.ic_clear, "Clear") {
             editor.clearArtwork()
         })
+
         toolScroll.addView(toolRow)
         bottomPanel.addView(toolScroll)
 
@@ -319,6 +321,7 @@ class MainActivity : ComponentActivity() {
         applySelectedColor(selectedColor)
         selectTool(EditorTool.MOVE)
         refreshLayersPanel()
+        refreshLayersToggleState()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             root.setOnApplyWindowInsetsListener { _, insets ->
@@ -339,6 +342,25 @@ class MainActivity : ComponentActivity() {
                 insets
             }
         }
+    }
+
+    private fun toggleLayersPanel() {
+        val show = layersPanel.visibility != View.VISIBLE
+        layersPanel.visibility = if (show) View.VISIBLE else View.GONE
+        if (show) {
+            refreshLayersPanel()
+        }
+        refreshLayersToggleState()
+    }
+
+    private fun refreshLayersToggleState() {
+        val isOpen = layersPanel.visibility == View.VISIBLE
+        layersToggleButton.backgroundTintList = ColorStateList.valueOf(
+            if (isOpen) Color.parseColor("#7C3AED") else Color.parseColor("#262B3A")
+        )
+        layersToggleButton.imageTintList = ColorStateList.valueOf(
+            if (isOpen) Color.WHITE else Color.parseColor("#D8DDF0")
+        )
     }
 
     private fun buildLayersPanel(): LinearLayout =
@@ -415,6 +437,7 @@ class MainActivity : ComponentActivity() {
                 layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
                 setOnClickListener {
                     visibility = View.GONE
+                    refreshLayersToggleState()
                 }
             })
 
@@ -808,7 +831,9 @@ class MainActivity : ComponentActivity() {
             button.backgroundTintList = ColorStateList.valueOf(
                 if (isActive) Color.parseColor("#7C3AED") else Color.parseColor("#262B3A")
             )
-            button.setTextColor(if (isActive) Color.WHITE else Color.parseColor("#D8DDF0"))
+            button.imageTintList = ColorStateList.valueOf(
+                if (isActive) Color.WHITE else Color.parseColor("#D8DDF0")
+            )
         }
     }
 
@@ -853,28 +878,23 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { action() }
         }
 
-    private fun toolActionButton(
-        label: String,
-        iconResId: Int? = null,
+    private fun iconOnlyButton(
+        iconResId: Int,
+        contentDesc: String,
         action: () -> Unit
-    ): Button =
-        Button(this).apply {
-            text = label
-            textSize = 12f
-            isAllCaps = false
-            maxLines = 1
-            setTextColor(Color.parseColor("#D8DDF0"))
-            backgroundTintList = ColorStateList.valueOf(Color.parseColor("#262B3A"))
-            setPadding(dp(12), 0, dp(12), 0)
-            compoundDrawablePadding = dp(6)
-            if (iconResId != null) {
-                setCompoundDrawablesWithIntrinsicBounds(iconResId, 0, 0, 0)
+    ): ImageButton =
+        ImageButton(this).apply {
+            contentDescription = contentDesc
+            setImageResource(iconResId)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            imageTintList = ColorStateList.valueOf(Color.parseColor("#D8DDF0"))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(10).toFloat()
+                setColor(Color.WHITE)
             }
-            minimumWidth = 0
-            minWidth = 0
-            minimumHeight = 0
-            minHeight = 0
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)).apply {
+            backgroundTintList = ColorStateList.valueOf(Color.parseColor("#262B3A"))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(42)).apply {
                 marginEnd = dp(8)
             }
             setOnClickListener { action() }
