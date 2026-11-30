@@ -1261,7 +1261,9 @@ class MainActivity : ComponentActivity() {
         val previewText = TextView(this).apply {
             gravity = Gravity.CENTER
             text = if (initialText.isBlank()) "PREVIEW TEXT" else initialText.uppercase()
-            textSize = 18f * activeScale
+            textSize = 18f
+            scaleX = activeScale
+            scaleY = activeScale
             setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD))
             setTextColor(activeColor)
             setShadowLayer(4f, 0f, 3f, Color.BLACK)
@@ -1375,7 +1377,8 @@ class MainActivity : ComponentActivity() {
                 override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
                     activeScale = (p + 50) / 100f
                     scaleLabel.text = "Scale: ${(activeScale * 100f).toInt()}%"
-                    previewText.textSize = 18f * activeScale
+                    previewText.scaleX = activeScale
+                    previewText.scaleY = activeScale
                 }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}
