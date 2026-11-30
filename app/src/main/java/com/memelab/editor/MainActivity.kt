@@ -27,6 +27,7 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.text.Editable
 import android.text.TextWatcher
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -1205,8 +1206,8 @@ class MainActivity : ComponentActivity() {
         initialScale: Float
     ) {
         colorSheet.visibility = View.GONE
-        var activeColor = initialColor
-        var activeScale = initialScale.coerceIn(0.5f, 2.0f)
+        var activeColor: Int = initialColor
+        var activeScale: Float = initialScale.coerceIn(0.5f, 2.0f)
 
         captionSheet.removeAllViews()
         captionSheet.visibility = View.VISIBLE
@@ -1261,7 +1262,7 @@ class MainActivity : ComponentActivity() {
         val previewText = TextView(this).apply {
             gravity = Gravity.CENTER
             text = if (initialText.isBlank()) "PREVIEW TEXT" else initialText.uppercase()
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18f * activeScale)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f * activeScale)
             setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD))
             setTextColor(activeColor)
             setShadowLayer(4f, 0f, 3f, Color.BLACK)
@@ -1373,9 +1374,10 @@ class MainActivity : ComponentActivity() {
             progress = initialProgress
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
-                    activeScale = (p + 50) / 100f
-                    scaleLabel.text = "Scale: ${(activeScale * 100f).toInt()}%"
-                    previewText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18f * activeScale)
+                    val nextScale: Float = (p + 50) / 100f
+                    activeScale = nextScale
+                    scaleLabel.text = "Scale: ${(nextScale * 100f).toInt()}%"
+                    previewText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f * nextScale)
                 }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}
