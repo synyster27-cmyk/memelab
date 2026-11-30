@@ -117,12 +117,12 @@ class MainActivity : ComponentActivity() {
         }
 
         header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(pillButton("Undo", Color.parseColor("#262B3A")) { editor.undo() }.apply {
+        header.addView(pillButton("Undo", Color.parseColor("#262B3A"), R.drawable.ic_undo) { editor.undo() }.apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply {
                 marginEnd = dp(6)
             }
         })
-        header.addView(pillButton("Redo", Color.parseColor("#262B3A")) { editor.redo() }.apply {
+        header.addView(pillButton("Redo", Color.parseColor("#262B3A"), R.drawable.ic_redo) { editor.redo() }.apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply {
                 marginEnd = dp(8)
             }
@@ -580,7 +580,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun pillButton(label: String, bgColor: Int, action: () -> Unit): Button =
+    private fun pillButton(
+        label: String,
+        bgColor: Int,
+        iconResId: Int? = null,
+        action: () -> Unit
+    ): Button =
         Button(this).apply {
             text = label
             textSize = 12f
@@ -588,7 +593,11 @@ class MainActivity : ComponentActivity() {
             maxLines = 1
             setTextColor(Color.WHITE)
             backgroundTintList = ColorStateList.valueOf(bgColor)
-            setPadding(dp(12), 0, dp(12), 0)
+            setPadding(dp(10), 0, dp(10), 0)
+            compoundDrawablePadding = dp(4)
+            if (iconResId != null) {
+                setCompoundDrawablesWithIntrinsicBounds(iconResId, 0, 0, 0)
+            }
             minimumWidth = 0
             minWidth = 0
             minimumHeight = 0
