@@ -407,7 +407,7 @@ class MainActivity : ComponentActivity() {
 
 enum class EditorTool { BRUSH, MARKER, ERASER, LINE, RECT, CIRCLE }
 
-private sealed interface CanvasElement {
+internal sealed interface CanvasElement {
     fun cloneItem(): CanvasElement
 }
 
